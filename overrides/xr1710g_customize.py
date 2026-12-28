@@ -56,6 +56,9 @@ ROUTER_ON = [
     "ucode-mod-uci",
     "luci-app-netspeedtest",
     "luci-app-autoreboot",
+    # The seed sets CONFIG_PACKAGE_TAR_XZ=y; luci-app-store depends on
+    # !(PACKAGE_TAR_XZ) || PACKAGE_xz-utils, so provide xz-utils.
+    "xz-utils",
     "luci-app-airoha-fancontrol",
     "luci-app-airoha-npu",
     "luci-app-netmode",
