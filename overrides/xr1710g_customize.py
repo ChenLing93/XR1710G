@@ -2,17 +2,23 @@
 """Apply the user's XR1710G per-edition customizations to naoki66's seeds.
 
 Run from the checked-out source root (src/) after the feeds are installed.
-It edits the two seed files in place and installs the first-boot theme script.
+It edits the two seed files in place; firmware base packages are always
+selected, while third-party plugin packages come from config/thirdparty-*.list
+and are only added when --thirdparty yes (mirrors the NSS build's
+enable_thirdparty split).
 """
+import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path.cwd()
 HERE = Path(__file__).resolve().parent
+CONFIG_DIR = HERE.parent / "config"
 
 # Router-only removals: "magic internet" proxies and the AC agent (the router
-# is the AC controller instead).
+# is the AC controller instead). These are firmware policy, not plugins.
 ROUTER_OFF = [
     "luci-app-openclash",
     "honk",
@@ -24,41 +30,11 @@ ROUTER_OFF = [
     "luci-i18n-ac-agent-zh-cn",
 ]
 
-# Router-only additions from the NSS third-party app list, plus ac-controller
-# itself.  Hardware-specific NSS/USB/RAID/eMMC/Docker packages are skipped.
-ROUTER_ON = [
+# Base router packages (always selected, even with enable_thirdparty=no):
+# the AC controller role and the public-feed replacements for the retired
+# private-feed hardware apps (/status, netmode, fan control).
+ROUTER_BASE_ON = [
     "ac-controller",
-    "luci-app-store",
-    "luci-lib-taskd",
-    "luci-lib-xterm",
-    "taskd",
-    "luci-app-diskman",
-    "luci-app-diskman_INCLUDE_ntfs_3g_utils",
-    "luci-app-diskman_INCLUDE_btrfs_progs",
-    "luci-app-diskman_INCLUDE_lsblk",
-    "luci-app-partexp",
-    "ddnsto",
-    "luci-app-ddnsto",
-    "luci-theme-aurora",
-    "luci-app-aurora-config",
-    "luci-app-conntrack-top",
-    "gecoosac",
-    "luci-app-gecoosac",
-    "luci-theme-vantage",
-    "luci-app-vantage",
-    "luci-theme-maofan",
-    "luci-app-maofan",
-    "maofan-data",
-    "maofan-stun",
-    "ucode",
-    "ucode-mod-fs",
-    "ucode-mod-ubus",
-    "ucode-mod-uci",
-    "luci-app-netspeedtest",
-    "luci-app-autoreboot",
-    # The seed sets CONFIG_PACKAGE_TAR_XZ=y; luci-app-store depends on
-    # !(PACKAGE_TAR_XZ) || PACKAGE_xz-utils, so provide xz-utils.
-    "xz-utils",
     "luci-app-airoha-fancontrol",
     "luci-app-airoha-npu",
     "luci-app-netmode",
@@ -81,20 +57,24 @@ OLD_PRIVATE = [
     "naoki66-proxy-preserve",
 ]
 
-# AP mode stays lean. It already has ac-agent + luci-app-ac-agent; add MaoFan
-# (all four packages) and the coreutils-stat that the AP profile checker needs.
-AP_ON = [
+# Base AP packages (always selected). The AP profile checker requires
+# coreutils-stat; fan control replaces the retired private-feed app.
+AP_BASE_ON = [
     "coreutils-stat",
-    "luci-theme-maofan",
-    "luci-app-maofan",
-    "maofan-data",
-    "maofan-stun",
-    "ucode",
-    "ucode-mod-fs",
-    "ucode-mod-ubus",
-    "ucode-mod-uci",
     "luci-app-airoha-fancontrol",
 ]
+
+PKG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*$")
+
+
+def load_pkg_list(path):
+    """Read a package list file: one or more names per line, # comments."""
+    out = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            out.extend(line.split())
+    return out
 
 
 def set_symbol(lines, name, enabled):
@@ -144,8 +124,33 @@ def set_plain_symbol(lines, symbol, enabled):
 
 
 def main():
-    edit_seed(ROOT / "1710.config", on=ROUTER_ON, off=ROUTER_OFF + OLD_PRIVATE)
-    edit_seed(ROOT / "1710-ap.config", on=AP_ON, off=OLD_PRIVATE)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--thirdparty", choices=("yes", "no"), default="yes",
+                        help="add third-party plugin packages from config/thirdparty-*.list")
+    parser.add_argument("--extra-packages", default="",
+                        help="extra package names to select (space separated)")
+    args = parser.parse_args()
+
+    extra = []
+    for p in args.extra_packages.split():
+        if not PKG_RE.match(p):
+            raise SystemExit(f"invalid extra package name: {p!r}")
+        if p not in extra:
+            extra.append(p)
+
+    third_router = load_pkg_list(CONFIG_DIR / "thirdparty-router.list")
+    third_ap = load_pkg_list(CONFIG_DIR / "thirdparty-ap.list")
+
+    router_on = list(ROUTER_BASE_ON)
+    ap_on = list(AP_BASE_ON)
+    if args.thirdparty == "yes":
+        router_on += third_router
+        ap_on += third_ap
+    router_on += extra
+    ap_on += extra
+
+    edit_seed(ROOT / "1710.config", on=router_on, off=ROUTER_OFF + OLD_PRIVATE)
+    edit_seed(ROOT / "1710-ap.config", on=ap_on, off=OLD_PRIVATE)
 
     # bridger's BRIDGER_CLIENT_BRIDGE option defaults to y and depends on
     # kmod-tun. The AP profile forbids kmod-tun (upstream AP seed/checker
@@ -167,12 +172,30 @@ def main():
         raise SystemExit("failed to update check-ap-profile.sh for the public feed")
     print("updated check-ap-profile.sh for public luci-app-airoha feed")
 
-    # Install the first-boot theme override into the image.
+    # Install the first-boot MaoFan theme override into the image only when the
+    # MaoFan theme is actually part of that edition's plugin set.
     dst = ROOT / "files/etc/uci-defaults/99-zz-maofan-theme"
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(HERE / "uci-defaults/99-zz-maofan-theme", dst)
-    dst.chmod(0o755)
-    print("installed", dst.relative_to(ROOT))
+    theme_enabled = (
+        args.thirdparty == "yes"
+        and "luci-theme-maofan" in third_router
+        and "luci-theme-maofan" in third_ap
+    )
+    if theme_enabled:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(HERE / "uci-defaults/99-zz-maofan-theme", dst)
+        dst.chmod(0o755)
+        print("installed", dst.relative_to(ROOT))
+    else:
+        if dst.exists():
+            dst.unlink()
+        print("skipped MaoFan first-boot theme script (no MaoFan theme in plugins)")
+
+    if args.thirdparty == "yes":
+        print(f"third-party plugins: yes (router {len(third_router)} / AP {len(third_ap)} packages)")
+    else:
+        print("third-party plugins: no (base firmware only)")
+    if extra:
+        print("extra packages:", " ".join(extra))
 
 
 if __name__ == "__main__":
