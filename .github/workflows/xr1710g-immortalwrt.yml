@@ -138,6 +138,12 @@ jobs:
       - name: Apply feed patches
         run: FEED_PATCHES_STRICT=1 bash scripts/apply-feed-patches.sh
 
+      - name: Install NSS-aligned third-party plugins
+        run: bash ../recipe/overrides/prepare-nss-plugins.sh "$PWD"
+
+      - name: Apply XR1710G router/AP customizations
+        run: python3 ../recipe/overrides/xr1710g_customize.py
+
       - name: Verify AP defaults and OTA isolation
         run: |
           python3 scripts/tests/test-ap-config.py
