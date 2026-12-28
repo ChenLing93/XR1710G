@@ -174,6 +174,15 @@ jobs:
           bash scripts/prepare-firmware-config.sh '${{ inputs.config_seed }}' .config
           # 先让 defconfig 补齐/校正配置，再写入版本字段，避免被默认值覆盖
           make defconfig
+          if [ '${{ inputs.config_seed }}' = '1710-ap.config' ]; then
+            echo "== debug: AP kmod-tun provenance =="
+            awk '/^[ \t]*(menu)?config PACKAGE_/{name=$NF} /select PACKAGE_kmod-tun/{print name}' tmp/.config-package.in | sort -u | while read -r p; do
+              if grep -Fqx "CONFIG_PACKAGE_${p}=y" .config; then echo "tun-selector enabled: $p"; else echo "tun-selector off: $p"; fi
+            done
+            awk '/^[ \t]*(menu)?config PACKAGE_kmod-tun$/{f=1} f{print} f&&/^$/{exit}' tmp/.config-package.in
+            grep -nE '^CONFIG_PACKAGE_(luci-app-airoha-npu|luci-app-airoha-fancontrol|luci-app-netmode|luci-app-maofan|maofan-data|maofan-stun|coreutils-stat|luci-app-ac-agent|ac-agent|kmod-tun)=y' .config || true
+            echo "== end debug =="
+          fi
           BUILD_DATE='${{ steps.version.outputs.date }}' \
           BUILD_ID='${{ steps.version.outputs.build_id }}' \
           REPO_COMMIT='${{ steps.version.outputs.repo_commit }}' \
