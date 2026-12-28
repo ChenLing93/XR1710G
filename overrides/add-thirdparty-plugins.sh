@@ -13,6 +13,12 @@ cd "$root"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "== add third-party feeds (istore / kenzo / gecoo / diskman) =="
+# Upstream feeds.conf.default has no trailing newline; without this the first
+# appended feed line would be glued to the last existing line and silently
+# ignored by ./scripts/feeds.
+if [ -f feeds.conf ] && [ -n "$(tail -c 1 feeds.conf)" ]; then
+  echo >> feeds.conf
+fi
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   grep -qxF "$line" feeds.conf || echo "$line" >> feeds.conf
