@@ -149,8 +149,17 @@ def main():
     router_on += extra
     ap_on += extra
 
-    edit_seed(ROOT / "1710.config", on=router_on, off=ROUTER_OFF + OLD_PRIVATE)
-    edit_seed(ROOT / "1710-ap.config", on=ap_on, off=OLD_PRIVATE)
+    # With plugins off, also turn off third-party packages that the upstream
+    # seeds selected themselves (e.g. router luci-app-wechatpush /
+    # luci-app-autoreboot); explicit extra_packages still win.
+    router_off = ROUTER_OFF + OLD_PRIVATE
+    ap_off = list(OLD_PRIVATE)
+    if args.thirdparty == "no":
+        router_off += [p for p in third_router if p not in extra]
+        ap_off += [p for p in third_ap if p not in extra]
+
+    edit_seed(ROOT / "1710.config", on=router_on, off=router_off)
+    edit_seed(ROOT / "1710-ap.config", on=ap_on, off=ap_off)
 
     # bridger's BRIDGER_CLIENT_BRIDGE option defaults to y and depends on
     # kmod-tun. The AP profile forbids kmod-tun (upstream AP seed/checker
