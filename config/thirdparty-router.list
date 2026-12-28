@@ -1,0 +1,32 @@
+# Third-party *application* plugins for the router image.
+# Mirrors the app-level part of the IPQ60XX-NSS build (no NSS/QCA drivers,
+# no USB/RAID/eMMC/Docker packages). One package per line; "#" comments allowed.
+luci-app-store
+luci-lib-taskd
+luci-lib-xterm
+taskd
+xz-utils
+luci-app-diskman
+luci-app-diskman_INCLUDE_ntfs_3g_utils
+luci-app-diskman_INCLUDE_btrfs_progs
+luci-app-diskman_INCLUDE_lsblk
+luci-app-partexp
+ddnsto
+luci-app-ddnsto
+luci-theme-aurora
+luci-app-aurora-config
+luci-app-conntrack-top
+gecoosac
+luci-app-gecoosac
+luci-theme-vantage
+luci-app-vantage
+luci-theme-maofan
+luci-app-maofan
+maofan-data
+maofan-stun
+ucode
+ucode-mod-fs
+ucode-mod-ubus
+ucode-mod-uci
+luci-app-netspeedtest
+luci-app-autoreboot
