@@ -20,6 +20,27 @@ on:
         required: false
         default: 'master'
         type: string
+      enable_thirdparty:
+        description: 'Third-party plugins (iStore / DiskMan / themes / netspeedtest ...)'
+        required: false
+        default: 'yes'
+        type: choice
+        options:
+          - yes
+          - no
+      strict_thirdparty:
+        description: 'Fail early when a third-party plugin is missing (yes=stop at config stage)'
+        required: false
+        default: 'yes'
+        type: choice
+        options:
+          - yes
+          - no
+      extra_packages:
+        description: 'Extra packages to select (space separated, empty = none)'
+        required: false
+        default: ''
+        type: string
       release_type:
         description: 'Release Type'
         required: true
@@ -114,12 +135,6 @@ jobs:
 
       - name: Rebase feed patches for current feeds
         run: |
-          # argon feed gained "option radius_scale '1'" on 2026-12-21
-          if [ -f feeds/argon/root/etc/config/argon ] && grep -q "option radius_scale '1'" feeds/argon/root/etc/config/argon; then
-            cp ../recipe/overrides/100-luci-theme-argon-defaults.patch patches/feeds/argon/root/etc/config/argon/100-luci-theme-argon-defaults.patch
-            echo "argon feed has radius_scale -> using rebased patch"
-          fi
-
           # luci-mod-system: Plugins menu order changed 4 -> 3
           if ! git -C feeds/luci apply --check < patches/feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/100-remove-plugins-page.patch 2>/dev/null; then
             cp ../recipe/overrides/100-remove-plugins-page.patch patches/feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/100-remove-plugins-page.patch
@@ -148,10 +163,11 @@ jobs:
         run: FEED_PATCHES_STRICT=1 bash scripts/apply-feed-patches.sh
 
       - name: Install third-party app plugins
-        run: bash ../recipe/overrides/add-thirdparty-plugins.sh "$PWD"
+        if: ${{ inputs.enable_thirdparty == 'yes' }}
+        run: bash ../recipe/overrides/add-thirdparty-plugins.sh "$PWD" '${{ inputs.enable_thirdparty }}'
 
       - name: Apply XR1710G router/AP customizations
-        run: python3 ../recipe/overrides/xr1710g_customize.py
+        run: python3 ../recipe/overrides/xr1710g_customize.py --thirdparty '${{ inputs.enable_thirdparty }}' --extra-packages '${{ inputs.extra_packages }}'
 
       - name: Verify AP defaults and OTA isolation
         run: |
@@ -197,22 +213,60 @@ jobs:
         run: |
           case '${{ inputs.config_seed }}' in
             1710.config)
-              want="ac-controller luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-app-diskman luci-app-partexp ddnsto luci-app-ddnsto luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot xz-utils luci-app-airoha-fancontrol luci-app-airoha-npu luci-app-netmode"
+              base="ac-controller luci-app-airoha-fancontrol luci-app-airoha-npu luci-app-netmode"
+              third="luci-app-store luci-lib-taskd luci-lib-xterm taskd xz-utils luci-app-diskman luci-app-diskman_INCLUDE_ntfs_3g_utils luci-app-diskman_INCLUDE_btrfs_progs luci-app-diskman_INCLUDE_lsblk luci-app-partexp ddnsto luci-app-ddnsto luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot"
               forbid="luci-app-openclash honk luci-app-honk v2ray-geoip v2ray-geosite ac-agent luci-app-ac-agent"
               ;;
             1710-ap.config)
-              want="luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ac-agent luci-app-ac-agent coreutils-stat luci-app-airoha-fancontrol"
+              base="ac-agent luci-app-ac-agent coreutils-stat luci-app-airoha-fancontrol"
+              third="luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci"
               forbid="luci-app-openclash honk luci-app-honk"
               ;;
           esac
           miss=""
-          for p in $want; do
+          for p in $base; do
             if ! grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
-              echo "MISSING selected package: $p" >&2
+              echo "MISSING base firmware package: $p" >&2
               miss="$miss $p"
             fi
           done
-          [ -z "$miss" ] || exit 1
+          if [ -n "$miss" ]; then
+            echo "Base firmware packages are missing:$miss" >&2
+            exit 1
+          fi
+          echo "base firmware packages: OK"
+          if [ '${{ inputs.enable_thirdparty }}' = 'yes' ]; then
+            miss=""
+            for p in $third; do
+              if ! grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
+                echo "MISSING third-party package: $p" >&2
+                miss="$miss $p"
+              fi
+            done
+            if [ -n "$miss" ]; then
+              if [ '${{ inputs.strict_thirdparty }}' = 'yes' ]; then
+                echo "Third-party packages are missing and strict_thirdparty=yes:$miss" >&2
+                exit 1
+              fi
+              echo "::warning::third-party packages missing (strict_thirdparty=no):$miss"
+            else
+              echo "third-party packages: OK"
+            fi
+          else
+            echo "third-party plugins disabled (enable_thirdparty=no): skip plugin checks"
+          fi
+          extra='${{ inputs.extra_packages }}'
+          bad=""
+          for p in $extra; do
+            if ! grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
+              echo "MISSING extra package: $p" >&2
+              bad="$bad $p"
+            fi
+          done
+          if [ -n "$bad" ]; then
+            echo "extra_packages were not selected:$bad" >&2
+            exit 1
+          fi
           for p in $forbid; do
             if grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
               echo "FORBIDDEN package still selected: $p" >&2; exit 1
