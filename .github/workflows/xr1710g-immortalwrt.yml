@@ -147,8 +147,8 @@ jobs:
       - name: Apply feed patches
         run: FEED_PATCHES_STRICT=1 bash scripts/apply-feed-patches.sh
 
-      - name: Install NSS-aligned third-party plugins
-        run: bash ../recipe/overrides/prepare-nss-plugins.sh "$PWD"
+      - name: Install third-party app plugins
+        run: bash ../recipe/overrides/add-thirdparty-plugins.sh "$PWD"
 
       - name: Apply XR1710G router/AP customizations
         run: python3 ../recipe/overrides/xr1710g_customize.py
@@ -186,6 +186,32 @@ jobs:
       # honk/Makefile, so no Zig/Rust host toolchain is installed here. The
       # script only fails when the feed is missing or still the old source-build
       # layout; it exits 0 when honk is not selected.
+      - name: Verify XR1710G customization in .config
+        shell: bash
+        run: |
+          case '${{ inputs.config_seed }}' in
+            1710.config)
+              want="ac-controller luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-app-diskman luci-app-partexp ddnsto luci-app-ddnsto luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot"
+              forbid="luci-app-openclash honk luci-app-honk v2ray-geoip v2ray-geosite ac-agent luci-app-ac-agent"
+              ;;
+            1710-ap.config)
+              want="luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ac-agent luci-app-ac-agent coreutils-stat"
+              forbid="luci-app-openclash honk luci-app-honk"
+              ;;
+          esac
+          for p in $want; do
+            grep -Fqx "CONFIG_PACKAGE_$p=y" .config || { echo "MISSING selected package: $p" >&2; exit 1; }
+          done
+          for p in $forbid; do
+            if grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
+              echo "FORBIDDEN package still selected: $p" >&2; exit 1
+            fi
+          done
+          if grep -Eq '^CONFIG_PACKAGE_kmod-(qca-)?nss[^=]*=y' .config; then
+            echo "NSS/QCA driver package found in AN7581 config" >&2; exit 1
+          fi
+          echo "XR1710G config verification passed"
+
       - name: Verify honk feed
         shell: bash
         run: bash scripts/prepare-honk-core.sh .config
