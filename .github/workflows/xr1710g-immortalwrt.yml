@@ -103,15 +103,35 @@ jobs:
           ./scripts/feeds install -a
           bash scripts/fix-stale-golang-host.sh
 
-      - name: Rebase argon theme patch for current feed
+      - name: Rebase feed patches for current feeds
         run: |
+          # argon feed gained "option radius_scale '1'" on 2026-12-21
           if grep -q "option radius_scale '1'" feeds/argon/root/etc/config/argon; then
             cp ../recipe/overrides/100-luci-theme-argon-defaults.patch patches/feeds/argon/root/etc/config/argon/100-luci-theme-argon-defaults.patch
             echo "argon feed has radius_scale -> using rebased patch"
-          else
-            echo "argon feed layout changed -> keeping upstream patch"
           fi
 
+          # luci-mod-system: Plugins menu order changed 4 -> 3
+          if ! git -C feeds/luci apply --check < patches/feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/100-remove-plugins-page.patch 2>/dev/null; then
+            cp ../recipe/overrides/100-remove-plugins-page.patch patches/feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/100-remove-plugins-page.patch
+            echo "rebased luci-mod-system menu patch"
+          fi
+
+          # ttyd: feed bumped PKG_RELEASE 1 -> 2
+          if ! git -C feeds/packages apply --check < patches/feeds/packages/utils/ttyd/100-use-repo-patch-dir.patch 2>/dev/null; then
+            cp ../recipe/overrides/100-use-repo-patch-dir.patch patches/feeds/packages/utils/ttyd/100-use-repo-patch-dir.patch
+            echo "rebased ttyd patch"
+          fi
+
+          # smartdns: upstream now does "npm install && npm run build" in one
+          # && chain, so the old set -e patch is obsolete.  Drop it.
+          smartdns=patches/feeds/packages/net/smartdns/100-propagate-ui-build-failures.patch
+          if [ -f "$smartdns" ] && ! git -C feeds/packages apply --check < "$smartdns" 2>/dev/null; then
+            if grep -Fq 'cd $(PKG_BUILD_DIR)/smartdns-webui && npm install && npm run build' feeds/packages/net/smartdns/Makefile; then
+              rm -f "$smartdns"
+              echo "dropped obsolete smartdns patch: upstream now fails npm errors via &&"
+            fi
+          fi
       - name: Select feed providers
         run: FEED_PATCHES_STRICT=1 bash scripts/select-feed-providers.sh
 
