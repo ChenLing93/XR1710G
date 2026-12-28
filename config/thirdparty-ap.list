@@ -1,0 +1,11 @@
+# Third-party plugins for the AP image: only the MaoFan theme/dashboard.
+# The AC agent, coreutils-stat and airoha fan control are firmware base parts,
+# not third-party add-ons (see overrides/xr1710g_customize.py).
+luci-theme-maofan
+luci-app-maofan
+maofan-data
+maofan-stun
+ucode
+ucode-mod-fs
+ucode-mod-ubus
+ucode-mod-uci
