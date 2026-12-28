@@ -13,6 +13,7 @@ luci-app-diskman_INCLUDE_lsblk
 luci-app-partexp
 ddnsto
 luci-app-ddnsto
+luci-app-wechatpush
 luci-theme-aurora
 luci-app-aurora-config
 luci-app-conntrack-top
