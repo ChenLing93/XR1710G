@@ -156,9 +156,15 @@ jobs:
       - name: Verify AP defaults and OTA isolation
         run: |
           python3 scripts/tests/test-ap-config.py
-          python3 scripts/tests/test-ap-ota.py feeds/naoki66_app
-          node feeds/naoki66_app/test-config-policy.js --strict
-          node feeds/naoki66_app/test-version-order.js --strict
+          if [ -f feeds/naoki66_app/luci-app-naoki66-ota/root/usr/libexec/rpcd/luci.naoki66_ota ]; then
+            python3 scripts/tests/test-ap-ota.py feeds/naoki66_app
+          else
+            echo 'SKIP test-ap-ota: old private naoki66_app feed is no longer public'
+          fi
+          if [ -f feeds/naoki66_app/test-config-policy.js ]; then
+            node feeds/naoki66_app/test-config-policy.js --strict
+            node feeds/naoki66_app/test-version-order.js --strict
+          fi
           docker run --rm --network=none -v "$PWD:/w:ro" \
             immortalwrt/rootfs:x86-generic-openwrt-24.10 \
             sh /w/scripts/tests/test-ap-defaults.sh
@@ -191,11 +197,11 @@ jobs:
         run: |
           case '${{ inputs.config_seed }}' in
             1710.config)
-              want="ac-controller luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-app-diskman luci-app-partexp ddnsto luci-app-ddnsto luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot"
+              want="ac-controller luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-app-diskman luci-app-partexp ddnsto luci-app-ddnsto luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot luci-app-airoha-fancontrol luci-app-airoha-npu luci-app-netmode"
               forbid="luci-app-openclash honk luci-app-honk v2ray-geoip v2ray-geosite ac-agent luci-app-ac-agent"
               ;;
             1710-ap.config)
-              want="luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ac-agent luci-app-ac-agent coreutils-stat"
+              want="luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ac-agent luci-app-ac-agent coreutils-stat luci-app-airoha-fancontrol luci-app-airoha-npu"
               forbid="luci-app-openclash honk luci-app-honk"
               ;;
           esac
