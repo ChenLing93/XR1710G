@@ -102,11 +102,17 @@ fi
 sparse_clone_pkg "https://github.com/ChenLing93/IPQ60XX-NSS.git" \
   "packages/luci-app-conntrack-top" "package/luci-app-conntrack-top"
 
+# This tree has no python3-pkg-resources / python3-email; the NSS build removes
+# those two LUCI_DEPENDS entries so luci-app-netspeedtest can still be selected.
+sed -i 's/+python3-pkg-resources//g; s/+python3-email//g' \
+  package/luci-app-netspeedtest/Makefile
+
 # NSS's MaoFan NAT-probe + chmod 0755 fixes
 bash "$here/patch-maofan.sh" "$root"
 
 echo "== rescan package metadata =="
 rm -f tmp/info/.files-packageinfo.mk tmp/info/.files-packageinfo.stamp \
+      tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp \
       tmp/.packageinfo tmp/.config-package.in 2>/dev/null || true
 make prepare-tmpinfo
 
