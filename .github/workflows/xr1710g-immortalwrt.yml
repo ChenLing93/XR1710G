@@ -46,6 +46,10 @@ jobs:
       run:
         working-directory: src
     steps:
+      - name: Checkout build recipe (this repo)
+        uses: actions/checkout@v6
+        with:
+          path: recipe
       - name: Checkout naoki66 source (src/)
         uses: actions/checkout@v6
         with:
@@ -98,6 +102,15 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           bash scripts/fix-stale-golang-host.sh
+
+      - name: Rebase argon theme patch for current feed
+        run: |
+          if grep -q "option radius_scale '1'" feeds/argon/root/etc/config/argon; then
+            cp ../recipe/overrides/100-luci-theme-argon-defaults.patch patches/feeds/argon/root/etc/config/argon/100-luci-theme-argon-defaults.patch
+            echo "argon feed has radius_scale -> using rebased patch"
+          else
+            echo "argon feed layout changed -> keeping upstream patch"
+          fi
 
       - name: Select feed providers
         run: FEED_PATCHES_STRICT=1 bash scripts/select-feed-providers.sh
