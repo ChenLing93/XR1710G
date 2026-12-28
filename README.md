@@ -133,14 +133,17 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
 
 - 两个 run 的 `Build Firmware`、`Verify device isolation`、`Check build status`、
   `Upload artifacts` 全部成功；`release_type=none`，未创建 Release。
+- `sysupgrade.itb` SHA256：路由 `ea024f1dc11dd100ec12bb5ffaf5920eaff5719f01c624c4a0fdb9d86f54887a`，
+  AP `e00429a2239300fdb945ae86f94f121994304927dd8cef04c6e3da4652655389`。
 - 产物 manifest 复核：路由 457 个包、AP 171 个包；两种模式均无 `kmod-(qca-)?nss*`；
   路由含 `ac-controller`、iStore、DiskMan、Aurora/Vantage/MaoFan、
   `luci-app-wechatpush`、`luci-app-airoha-npu/netmode` 等，不含翻墙代理类与
   `ac-agent`；AP 含 `ac-agent`、`coreutils-stat`、MaoFan，不含 `ac-controller`、
   `luci-app-airoha-npu/netmode` 与翻墙代理类。
 - 这两次构建使用插件层拆分之前的 workflow 版本（默认包集合与当前 workflow 的
-  `enable_thirdparty=yes` 一致）。当前 workflow 的 `enable_thirdparty=no`（两种模式）
-  和 `yes + extra_packages=jq` 已在 CI 通过配置校验阶段验证，随后取消以避免重复编译。
+  `enable_thirdparty=yes` 一致）。当前 workflow 的默认 `yes`、`enable_thirdparty=no`
+  （两种模式）以及 `yes + extra_packages=jq` 均已在 CI 通过配置校验阶段验证，
+  验证后取消测试跑以避免重复编译。
 
 ## 校验
 
