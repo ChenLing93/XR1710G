@@ -214,7 +214,7 @@ jobs:
           case '${{ inputs.config_seed }}' in
             1710.config)
               base="ac-controller luci-app-airoha-fancontrol luci-app-airoha-npu luci-app-netmode"
-              third="luci-app-store luci-lib-taskd luci-lib-xterm taskd xz-utils luci-app-diskman luci-app-partexp ddnsto luci-app-ddnsto luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot"
+              third="luci-app-store luci-lib-taskd luci-lib-xterm taskd xz-utils luci-app-diskman luci-app-partexp ddnsto luci-app-ddnsto luci-app-wechatpush luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot"
               forbid="luci-app-openclash honk luci-app-honk v2ray-geoip v2ray-geosite ac-agent luci-app-ac-agent"
               ;;
             1710-ap.config)
