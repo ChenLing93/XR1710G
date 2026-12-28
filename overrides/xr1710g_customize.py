@@ -91,7 +91,6 @@ AP_ON = [
     "ucode-mod-ubus",
     "ucode-mod-uci",
     "luci-app-airoha-fancontrol",
-    "luci-app-airoha-npu",
 ]
 
 
