@@ -125,9 +125,36 @@ def edit_seed(path, on=(), off=()):
     print(f"customized {path.name}: +{len(on)} -{len(off)}")
 
 
+def set_plain_symbol(lines, symbol, enabled):
+    """Set a non-package boolean symbol such as BRIDGER_CLIENT_BRIDGE."""
+    prefix = "CONFIG_" + symbol
+    replacement = prefix + "=y" if enabled else "# " + prefix + " is not set"
+    out = []
+    seen = False
+    for line in lines:
+        if line.startswith(prefix + "=") or line == "# " + prefix + " is not set":
+            if not seen:
+                out.append(replacement)
+                seen = True
+            continue
+        out.append(line)
+    if not seen:
+        out.append(replacement)
+    return out
+
+
 def main():
     edit_seed(ROOT / "1710.config", on=ROUTER_ON, off=ROUTER_OFF + OLD_PRIVATE)
     edit_seed(ROOT / "1710-ap.config", on=AP_ON, off=OLD_PRIVATE)
+
+    # bridger's BRIDGER_CLIENT_BRIDGE option defaults to y and depends on
+    # kmod-tun. The AP profile forbids kmod-tun (upstream AP seed/checker
+    # mismatch), so switch the client-bridge feature off for the AP image.
+    ap_path = ROOT / "1710-ap.config"
+    ap_lines = ap_path.read_text(encoding="utf-8").splitlines()
+    ap_lines = set_plain_symbol(ap_lines, "BRIDGER_CLIENT_BRIDGE", False)
+    ap_path.write_text("\n".join(ap_lines) + "\n", encoding="utf-8", newline="\n")
+    print("disabled BRIDGER_CLIENT_BRIDGE for AP (avoids kmod-tun)")
 
     # The AP profile checker still names the retired private-feed packages.
     check = ROOT / "scripts/check-ap-profile.sh"
