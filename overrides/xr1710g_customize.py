@@ -56,6 +56,26 @@ ROUTER_ON = [
     "ucode-mod-uci",
     "luci-app-netspeedtest",
     "luci-app-autoreboot",
+    "luci-app-airoha-fancontrol",
+    "luci-app-airoha-npu",
+    "luci-app-netmode",
+]
+
+# naoki66 switched naoki66_app to the public luci-app-airoha feed on
+# 2026-12-15; these old private-feed symbols no longer exist. Replace the
+# functionality with the public packages shipped by that feed.
+OLD_PRIVATE = [
+    "luci-app-naoki66-fancontrol",
+    "luci-i18n-naoki66-fancontrol-zh-cn",
+    "luci-app-naoki66-overview",
+    "luci-i18n-naoki66-overview-zh-cn",
+    "luci-app-naoki66-ota",
+    "luci-app-naoki66-netmode",
+    "luci-i18n-naoki66-netmode-zh-cn",
+    "luci-app-naoki66-iptvserver",
+    "luci-i18n-naoki66-iptvserver-zh-cn",
+    "luci-theme-naoki66",
+    "naoki66-proxy-preserve",
 ]
 
 # AP mode stays lean. It already has ac-agent + luci-app-ac-agent; add MaoFan
@@ -70,6 +90,8 @@ AP_ON = [
     "ucode-mod-fs",
     "ucode-mod-ubus",
     "ucode-mod-uci",
+    "luci-app-airoha-fancontrol",
+    "luci-app-airoha-npu",
 ]
 
 
@@ -102,8 +124,19 @@ def edit_seed(path, on=(), off=()):
 
 
 def main():
-    edit_seed(ROOT / "1710.config", on=ROUTER_ON, off=ROUTER_OFF)
-    edit_seed(ROOT / "1710-ap.config", on=AP_ON)
+    edit_seed(ROOT / "1710.config", on=ROUTER_ON, off=ROUTER_OFF + OLD_PRIVATE)
+    edit_seed(ROOT / "1710-ap.config", on=AP_ON, off=OLD_PRIVATE)
+
+    # The AP profile checker still names the retired private-feed packages.
+    check = ROOT / "scripts/check-ap-profile.sh"
+    text = check.read_text(encoding="utf-8")
+    text = text.replace("luci-app-naoki66-fancontrol", "luci-app-airoha-fancontrol")
+    text = text.replace(" luci-app-naoki66-ota", "")
+    text = text.replace(" naoki66-proxy-preserve", "")
+    check.write_text(text, encoding="utf-8", newline="\n")
+    if "luci-app-airoha-fancontrol" not in text or "luci-app-naoki66-ota" in text:
+        raise SystemExit("failed to update check-ap-profile.sh for the public feed")
+    print("updated check-ap-profile.sh for public luci-app-airoha feed")
 
     # Install the first-boot theme override into the image.
     dst = ROOT / "files/etc/uci-defaults/99-zz-maofan-theme"
