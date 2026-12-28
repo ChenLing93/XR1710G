@@ -1,0 +1,75 @@
+name: Check XR1710G feed patches
+
+# Fast preflight for the big XR1710G build: update feeds, use the rebased argon
+# patch when the feed has the new radius_scale option, then report every feed
+# patch that no longer applies instead of stopping at the first failure.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - name: Checkout build recipe (this repo)
+        uses: actions/checkout@v6
+        with:
+          path: recipe
+
+      - name: Checkout naoki66 source (src/)
+        uses: actions/checkout@v6
+        with:
+          repository: naoki66/ImmortalWrt-for-Gemtek-brightspeed
+          ref: master
+          fetch-depth: 0
+          path: src
+
+      - name: Setup build environment
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential clang llvm libclang-dev libbpf-dev cmake pkg-config curl xz-utils zstd gcc g++ binutils bzip2 gawk gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip wget xsltproc zlib1g-dev file which perl sed make
+
+      - name: Install feeds
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          bash scripts/fix-stale-golang-host.sh
+
+      - name: Select feed providers
+        run: FEED_PATCHES_STRICT=1 bash scripts/select-feed-providers.sh
+
+      - name: Rebase argon theme patch for current feed
+        run: |
+          if grep -q "option radius_scale '1'" feeds/argon/root/etc/config/argon; then
+            cp ../recipe/overrides/100-luci-theme-argon-defaults.patch patches/feeds/argon/root/etc/config/argon/100-luci-theme-argon-defaults.patch
+            echo "argon feed has radius_scale -> using rebased patch"
+          else
+            echo "argon feed layout changed -> keeping upstream patch"
+          fi
+
+      - name: Report apply status for every feed patch
+        shell: bash
+        run: |
+          set +e
+          fail=0
+          while IFS= read -r -d '' p; do
+            feed="${p#patches/feeds/}"
+            feed="${feed%%/*}"
+            if git -C "feeds/$feed" apply --check < "$p" 2>/tmp/patch.err; then
+              echo "PASS $p"
+            else
+              echo "FAIL $p"
+              sed -n '1,10p' /tmp/patch.err
+              fail=$((fail+1))
+            fi
+          done < <(find patches/feeds -type f -name '*.patch' -print0 | sort -z)
+          echo "PATCH_CHECK_FAILURES=$fail"
+          exit 0
+
+      - name: Apply all feed patches with the normal strict script
+        run: FEED_PATCHES_STRICT=1 bash scripts/apply-feed-patches.sh
