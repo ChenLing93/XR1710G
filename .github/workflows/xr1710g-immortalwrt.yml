@@ -197,7 +197,7 @@ jobs:
         run: |
           case '${{ inputs.config_seed }}' in
             1710.config)
-              want="ac-controller luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-app-diskman luci-app-partexp ddnsto luci-app-ddnsto luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot luci-app-airoha-fancontrol luci-app-airoha-npu luci-app-netmode"
+              want="ac-controller luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-app-diskman luci-app-partexp ddnsto luci-app-ddnsto luci-theme-aurora luci-app-aurora-config luci-app-conntrack-top gecoosac luci-app-gecoosac luci-theme-vantage luci-app-vantage luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci luci-app-netspeedtest luci-app-autoreboot xz-utils luci-app-airoha-fancontrol luci-app-airoha-npu luci-app-netmode"
               forbid="luci-app-openclash honk luci-app-honk v2ray-geoip v2ray-geosite ac-agent luci-app-ac-agent"
               ;;
             1710-ap.config)
@@ -211,6 +211,13 @@ jobs:
             awk '/^[ \t]*(menu)?config PACKAGE_luci-app-store$/{f=1;n=0} f&&n++<18{print} n>=18{exit}' tmp/.config-package.in || true
             grep -m1 -A12 'Source-Makefile:.*luci-app-store' tmp/.packageinfo || true
             ls -ld package/feeds/*/luci-lib-taskd package/feeds/*/luci-app-store 2>&1 || true
+            echo "== end debug =="
+          fi
+          if [ '${{ inputs.config_seed }}' = '1710-ap.config' ]; then
+            echo "== debug: AP kmod-tun provenance =="
+            grep -E '^CONFIG_PACKAGE_(kmod-tun|kmod-wireguard|wireguard-tools|zerotier|luci-app-zerotier|easytier|luci-app-easytier|pbr|luci-app-pbr|luci-app-openclash|honk|luci-app-honk|luci-app-naoki66-netmode|luci-app-netmode|luci-app-airoha-fancontrol|luci-app-airoha-npu|luci-app-maofan|maofan-data|maofan-stun|luci-theme-maofan|coreutils-stat)(=| is not set)' .config || true
+            awk '/^[ \t]*(menu)?config PACKAGE_/{name=$NF} /select PACKAGE_kmod-tun/{print "tun-selector:", name}' tmp/.config-package.in || true
+            awk '/^[ \t]*(menu)?config PACKAGE_kmod-tun$/{f=1} f{print} f&&/^$/{exit}' tmp/.config-package.in || true
             echo "== end debug =="
           fi
           miss=""
