@@ -174,15 +174,6 @@ jobs:
           bash scripts/prepare-firmware-config.sh '${{ inputs.config_seed }}' .config
           # 先让 defconfig 补齐/校正配置，再写入版本字段，避免被默认值覆盖
           make defconfig
-          if [ '${{ inputs.config_seed }}' = '1710-ap.config' ]; then
-            echo "== debug: AP kmod-tun provenance =="
-            awk '/^[ \t]*(menu)?config PACKAGE_/{name=$NF} /select PACKAGE_kmod-tun/{print name}' tmp/.config-package.in | sort -u | while read -r p; do
-              if grep -Fqx "CONFIG_PACKAGE_${p}=y" .config; then echo "tun-selector enabled: $p"; else echo "tun-selector off: $p"; fi
-            done
-            awk '/^[ \t]*(menu)?config PACKAGE_kmod-tun$/{f=1} f{print} f&&/^$/{exit}' tmp/.config-package.in
-            grep -nE '^CONFIG_PACKAGE_(luci-app-airoha-npu|luci-app-airoha-fancontrol|luci-app-netmode|luci-app-maofan|maofan-data|maofan-stun|coreutils-stat|luci-app-ac-agent|ac-agent|kmod-tun)=y' .config || true
-            echo "== end debug =="
-          fi
           BUILD_DATE='${{ steps.version.outputs.date }}' \
           BUILD_ID='${{ steps.version.outputs.build_id }}' \
           REPO_COMMIT='${{ steps.version.outputs.repo_commit }}' \
@@ -214,21 +205,6 @@ jobs:
               forbid="luci-app-openclash honk luci-app-honk"
               ;;
           esac
-          if [ '${{ inputs.config_seed }}' = '1710.config' ]; then
-            echo "== debug: iStore selection =="
-            grep -E '^CONFIG_PACKAGE_(luci-app-store|luci-lib-taskd|luci-lib-xterm|taskd|curl|tar|libuci-lua|mount-utils)(=| is not set)' .config || true
-            awk '/^[ \t]*(menu)?config PACKAGE_luci-app-store$/{f=1;n=0} f&&n++<18{print} n>=18{exit}' tmp/.config-package.in || true
-            grep -m1 -A12 'Source-Makefile:.*luci-app-store' tmp/.packageinfo || true
-            ls -ld package/feeds/*/luci-lib-taskd package/feeds/*/luci-app-store 2>&1 || true
-            echo "== end debug =="
-          fi
-          if [ '${{ inputs.config_seed }}' = '1710-ap.config' ]; then
-            echo "== debug: AP kmod-tun provenance =="
-            grep -E '^CONFIG_PACKAGE_(kmod-tun|kmod-wireguard|wireguard-tools|zerotier|luci-app-zerotier|easytier|luci-app-easytier|pbr|luci-app-pbr|luci-app-openclash|honk|luci-app-honk|luci-app-naoki66-netmode|luci-app-netmode|luci-app-airoha-fancontrol|luci-app-airoha-npu|luci-app-maofan|maofan-data|maofan-stun|luci-theme-maofan|coreutils-stat)(=| is not set)' .config || true
-            awk '/^[ \t]*(menu)?config PACKAGE_/{name=$NF} /select PACKAGE_kmod-tun/{print "tun-selector:", name}' tmp/.config-package.in || true
-            awk '/^[ \t]*(menu)?config PACKAGE_kmod-tun$/{f=1} f{print} f&&/^$/{exit}' tmp/.config-package.in || true
-            echo "== end debug =="
-          fi
           miss=""
           for p in $want; do
             if ! grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
