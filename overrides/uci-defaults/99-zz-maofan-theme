@@ -1,0 +1,8 @@
+#!/bin/sh
+# Make MaoFan the active LuCI theme on first boot (both router and AP).
+# The 99-naoki66-ap script runs earlier and resets the theme to Bootstrap,
+# so this must sort after it. The theme package itself only registers Maofan.
+uci -q set luci.themes.Maofan='/luci-static/maofan' || exit 0
+uci -q set luci.main.mediaurlbase='/luci-static/maofan' || exit 0
+uci commit luci
+exit 0
