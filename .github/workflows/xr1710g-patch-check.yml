@@ -43,13 +43,26 @@ jobs:
       - name: Select feed providers
         run: FEED_PATCHES_STRICT=1 bash scripts/select-feed-providers.sh
 
-      - name: Rebase argon theme patch for current feed
+      - name: Rebase feed patches for current feeds
         run: |
           if grep -q "option radius_scale '1'" feeds/argon/root/etc/config/argon; then
             cp ../recipe/overrides/100-luci-theme-argon-defaults.patch patches/feeds/argon/root/etc/config/argon/100-luci-theme-argon-defaults.patch
             echo "argon feed has radius_scale -> using rebased patch"
-          else
-            echo "argon feed layout changed -> keeping upstream patch"
+          fi
+          if ! git -C feeds/luci apply --check < patches/feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/100-remove-plugins-page.patch 2>/dev/null; then
+            cp ../recipe/overrides/100-remove-plugins-page.patch patches/feeds/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/100-remove-plugins-page.patch
+            echo "rebased luci-mod-system menu patch"
+          fi
+          if ! git -C feeds/packages apply --check < patches/feeds/packages/utils/ttyd/100-use-repo-patch-dir.patch 2>/dev/null; then
+            cp ../recipe/overrides/100-use-repo-patch-dir.patch patches/feeds/packages/utils/ttyd/100-use-repo-patch-dir.patch
+            echo "rebased ttyd patch"
+          fi
+          smartdns=patches/feeds/packages/net/smartdns/100-propagate-ui-build-failures.patch
+          if [ -f "$smartdns" ] && ! git -C feeds/packages apply --check < "$smartdns" 2>/dev/null; then
+            if grep -Fq 'cd $(PKG_BUILD_DIR)/smartdns-webui && npm install && npm run build' feeds/packages/net/smartdns/Makefile; then
+              rm -f "$smartdns"
+              echo "dropped obsolete smartdns patch: upstream now fails npm errors via &&"
+            fi
           fi
 
       - name: Report apply status for every feed patch
@@ -57,9 +70,14 @@ jobs:
         run: |
           set +e
           fail=0
+          configured="$(perl ./scripts/feeds list -n)"
           while IFS= read -r -d '' p; do
             feed="${p#patches/feeds/}"
             feed="${feed%%/*}"
+            if ! grep -Fxq -- "$feed" <<< "$configured"; then
+              echo "SKIP $p (feed disabled / not configured)"
+              continue
+            fi
             if git -C "feeds/$feed" apply --check < "$p" 2>/tmp/patch.err; then
               echo "PASS $p"
             else
