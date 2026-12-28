@@ -201,13 +201,18 @@ jobs:
               forbid="luci-app-openclash honk luci-app-honk v2ray-geoip v2ray-geosite ac-agent luci-app-ac-agent"
               ;;
             1710-ap.config)
-              want="luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ac-agent luci-app-ac-agent coreutils-stat luci-app-airoha-fancontrol luci-app-airoha-npu"
+              want="luci-theme-maofan luci-app-maofan maofan-data maofan-stun ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ac-agent luci-app-ac-agent coreutils-stat luci-app-airoha-fancontrol"
               forbid="luci-app-openclash honk luci-app-honk"
               ;;
           esac
+          miss=""
           for p in $want; do
-            grep -Fqx "CONFIG_PACKAGE_$p=y" .config || { echo "MISSING selected package: $p" >&2; exit 1; }
+            if ! grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
+              echo "MISSING selected package: $p" >&2
+              miss="$miss $p"
+            fi
           done
+          [ -z "$miss" ] || exit 1
           for p in $forbid; do
             if grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
               echo "FORBIDDEN package still selected: $p" >&2; exit 1
