@@ -205,6 +205,14 @@ jobs:
               forbid="luci-app-openclash honk luci-app-honk"
               ;;
           esac
+          if [ '${{ inputs.config_seed }}' = '1710.config' ]; then
+            echo "== debug: iStore selection =="
+            grep -E '^CONFIG_PACKAGE_(luci-app-store|luci-lib-taskd|luci-lib-xterm|taskd|curl|tar|libuci-lua|mount-utils)(=| is not set)' .config || true
+            awk '/^[ \t]*(menu)?config PACKAGE_luci-app-store$/{f=1;n=0} f&&n++<18{print} n>=18{exit}' tmp/.config-package.in || true
+            grep -m1 -A12 'Source-Makefile:.*luci-app-store' tmp/.packageinfo || true
+            ls -ld package/feeds/*/luci-lib-taskd package/feeds/*/luci-app-store 2>&1 || true
+            echo "== end debug =="
+          fi
           miss=""
           for p in $want; do
             if ! grep -Fqx "CONFIG_PACKAGE_$p=y" .config; then
