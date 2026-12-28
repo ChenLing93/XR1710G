@@ -26,16 +26,16 @@ on:
         default: 'yes'
         type: choice
         options:
-          - yes
-          - no
+          - 'yes'
+          - 'no'
       strict_thirdparty:
         description: 'Fail early when a third-party plugin is missing (yes=stop at config stage)'
         required: false
         default: 'yes'
         type: choice
         options:
-          - yes
-          - no
+          - 'yes'
+          - 'no'
       extra_packages:
         description: 'Extra packages to select (space separated, empty = none)'
         required: false
