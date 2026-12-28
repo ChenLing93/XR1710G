@@ -121,6 +121,7 @@ rm -f tmp/info/.files-packageinfo.mk tmp/info/.files-packageinfo.stamp \
 rc=0
 make prepare-tmpinfo || rc=$?
 echo "prepare-tmpinfo rc=$rc"
+python3 "$here/ensure-istore-deps.py"
 
 echo "== metadata diagnostics =="
 ls -l tmp/.packageinfo tmp/.config-package.in 2>&1 || true
