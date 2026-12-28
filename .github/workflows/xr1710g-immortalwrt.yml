@@ -58,6 +58,15 @@ jobs:
           fetch-depth: 0
           path: src
 
+      - name: Drop Argon theme feed (MaoFan is the default)
+        run: |
+          sed -i -E '/^src-git .*[[:space:]]argon[[:space:]]/d' feeds.conf
+          if grep -qE '^src-git .*[[:space:]]argon[[:space:]]' feeds.conf; then
+            echo "failed to remove argon feed" >&2
+            exit 1
+          fi
+          echo "removed argon feed"
+
       - name: Generate build version
         id: version
         run: |
@@ -106,7 +115,7 @@ jobs:
       - name: Rebase feed patches for current feeds
         run: |
           # argon feed gained "option radius_scale '1'" on 2026-12-21
-          if grep -q "option radius_scale '1'" feeds/argon/root/etc/config/argon; then
+          if [ -f feeds/argon/root/etc/config/argon ] && grep -q "option radius_scale '1'" feeds/argon/root/etc/config/argon; then
             cp ../recipe/overrides/100-luci-theme-argon-defaults.patch patches/feeds/argon/root/etc/config/argon/100-luci-theme-argon-defaults.patch
             echo "argon feed has radius_scale -> using rebased patch"
           fi
