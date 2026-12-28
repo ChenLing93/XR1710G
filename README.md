@@ -52,8 +52,10 @@ gh workflow run xr1710g-immortalwrt.yml \
   `config/thirdparty-router.list` 和 `config/thirdparty-ap.list` 中，
   包括 iStore、DiskMan、partexp、DDNSTO、Aurora、Vantage、MaoFan、conntrack-top、
   gecoosac、netspeedtest、autoreboot、`xz-utils` 等（AP 只有 MaoFan 四件套 + ucode）。
-- **`enable_thirdparty=no`**：不追加第三方 feed、不安装/不选择第三方插件包，
-  也不安装 MaoFan 首启主题脚本；基础固件照常完成配置、编译、打包。
+- **`enable_thirdparty=no`**：不追加第三方 feed、不安装第三方插件包，并把插件清单里
+  上游种子原本已选的项也设为 `is not set`（例如路由的 `luci-app-wechatpush`、
+  `luci-app-autoreboot`）；基础固件自身的依赖仍可能被 Kconfig 自动带入（如 `ucode`）。
+  同时不安装 MaoFan 首启主题脚本；基础固件照常完成配置、编译、打包。
 - **`strict_thirdparty=yes`（默认）**：`enable_thirdparty=yes` 时，只要任一插件包
   没进 `.config` 就在配置阶段直接失败，避免空跑几个小时；设为 `no` 时降级为
   `::warning::` 并继续编译。
@@ -70,7 +72,7 @@ gh workflow run xr1710g-immortalwrt.yml \
   只取应用、不取 NSS 驱动）：
   - iStore：`luci-app-store`、`luci-lib-taskd`、`luci-lib-xterm`、`taskd`
   - DiskMan：`luci-app-diskman`（含 ntfs3g/btrfs/lsblk 选项）
-  - `luci-app-partexp`、`ddnsto` + `luci-app-ddnsto`
+  - `luci-app-partexp`、`ddnsto` + `luci-app-ddnsto`、`luci-app-wechatpush`
   - Aurora：`luci-theme-aurora` + `luci-app-aurora-config`
   - Vantage：`luci-theme-vantage` + `luci-app-vantage`
   - MaoFan：`luci-theme-maofan`、`luci-app-maofan`、`maofan-data`、`maofan-stun`
@@ -104,7 +106,7 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
 ## 上游变更与本仓库的处理
 
 - **Argon 主题**：已通过工作流步骤从 `feeds.conf` 移除 Argon feed，不再构建；
-  默认主题统一为 MaoFan。
+  默认主题为 MaoFan（`enable_thirdparty=yes` 时）。
 - **naoki66_app feed**：上游 2026-12-15 起由私有 feed 改为公开的
   `https://github.com/naoki66/luci-app-airoha`。旧包
   `luci-app-naoki66-ota`、`luci-app-naoki66-fancontrol`、`luci-app-naoki66-overview`、
@@ -118,6 +120,27 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
 - 上游少数 feed 包 Makefile 在当前源码树报错（如 kenzo 的
   `luci-app-quickfile/quickfile`、`smartdns`），不会影响本构建选中的包。
 - `ac-controller` 在上游 README 中仍标注为开发/测试状态，如遇问题可先只用 AP 模式。
+
+## 最近一次成功构建（2026-12-29）
+
+源码：naoki66 `master` @ `de5254b8`（2026-12-24）；`version.buildinfo`：
+`2026-12-28-dbd8559efc-de5254b815`；固件版本 `20261229-de5254b8`。
+
+| 模式 | 状态 | Run | 产物 | 大小 | 固件文件 |
+| --- | --- | --- | --- | --- | --- |
+| 路由 | ✅ success | [52356509693](https://github.com/ChenLing93/XR1710G/actions/runs/52356509693) | `xr1710g-1710.config-firmware` | 53.3 MiB | `immortalwrt-naoki66-20261229-de5254b8-airoha-an7581-gemtek_xr1710g-squashfs-sysupgrade.itb` |
+| AP | ✅ success | [52358685707](https://github.com/ChenLing93/XR1710G/actions/runs/52358685707) | `xr1710g-1710-ap.config-firmware` | 21.2 MiB | `immortalwrt-naoki66-20261229-de5254b8-ap-airoha-an7581-gemtek_xr1710g-squashfs-sysupgrade.itb` |
+
+- 两个 run 的 `Build Firmware`、`Verify device isolation`、`Check build status`、
+  `Upload artifacts` 全部成功；`release_type=none`，未创建 Release。
+- 产物 manifest 复核：路由 457 个包、AP 171 个包；两种模式均无 `kmod-(qca-)?nss*`；
+  路由含 `ac-controller`、iStore、DiskMan、Aurora/Vantage/MaoFan、
+  `luci-app-wechatpush`、`luci-app-airoha-npu/netmode` 等，不含翻墙代理类与
+  `ac-agent`；AP 含 `ac-agent`、`coreutils-stat`、MaoFan，不含 `ac-controller`、
+  `luci-app-airoha-npu/netmode` 与翻墙代理类。
+- 这两次构建使用插件层拆分之前的 workflow 版本（默认包集合与当前 workflow 的
+  `enable_thirdparty=yes` 一致）。当前 workflow 的 `enable_thirdparty=no`（两种模式）
+  和 `yes + extra_packages=jq` 已在 CI 通过配置校验阶段验证，随后取消以避免重复编译。
 
 ## 校验
 
