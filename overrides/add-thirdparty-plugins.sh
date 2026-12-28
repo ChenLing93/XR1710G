@@ -9,8 +9,14 @@
 set -euo pipefail
 
 root="${1:-$PWD}"
+enable_thirdparty="${2:-yes}"
 cd "$root"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [ "$enable_thirdparty" != "yes" ]; then
+  echo "enable_thirdparty=$enable_thirdparty: skip third-party feeds and packages (base firmware only)"
+  exit 0
+fi
 
 echo "== add third-party feeds (istore / kenzo / gecoo / diskman) =="
 # Upstream feeds.conf.default has no trailing newline; without this the first
