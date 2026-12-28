@@ -125,7 +125,7 @@ echo "prepare-tmpinfo rc=$rc"
 echo "== metadata diagnostics =="
 ls -l tmp/.packageinfo tmp/.config-package.in 2>&1 || true
 wc -l tmp/.packageinfo tmp/.config-package.in 2>&1 || true
-grep -c '^config PACKAGE_' tmp/.config-package.in 2>&1 || true
+grep -Ec '^[[:space:]]*(menu)?config PACKAGE_' tmp/.config-package.in 2>&1 || true
 grep -c 'Source-Makefile: .*luci-app-store' tmp/.packageinfo 2>&1 || true
 ls -l tmp/info/.scan-packageinfo.stamp tmp/info/.files-packageinfo.stamp 2>&1 || true
 find -L package -maxdepth 2 -name Makefile 2>/dev/null | grep -E 'luci-app-store|maofan|luci-theme-aurora' || true
@@ -137,7 +137,7 @@ for p in luci-app-store luci-lib-taskd luci-lib-xterm taskd \
          luci-app-conntrack-top luci-theme-vantage luci-app-vantage \
          luci-theme-maofan luci-app-maofan maofan-data maofan-stun \
          luci-app-netspeedtest luci-app-autoreboot; do
-  if ! grep -qx "config PACKAGE_${p}" tmp/.config-package.in 2>/dev/null; then
+  if ! grep -Eq "^[[:space:]]*(menu)?config PACKAGE_${p}$" tmp/.config-package.in 2>/dev/null; then
     echo "  MISSING metadata for $p" >&2
     missing="$missing $p"
   fi
