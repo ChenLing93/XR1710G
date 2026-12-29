@@ -131,8 +131,12 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
 | 路由 | ✅ success | [52356509693](https://github.com/ChenLing93/XR1710G/actions/runs/52356509693) | `xr1710g-1710.config-firmware` | 53.3 MiB | `immortalwrt-naoki66-20261229-de5254b8-airoha-an7581-gemtek_xr1710g-squashfs-sysupgrade.itb` |
 | AP | ✅ success | [52358685707](https://github.com/ChenLing93/XR1710G/actions/runs/52358685707) | `xr1710g-1710-ap.config-firmware` | 21.2 MiB | `immortalwrt-naoki66-20261229-de5254b8-ap-airoha-an7581-gemtek_xr1710g-squashfs-sysupgrade.itb` |
 
+**已发布 Release**：[xr1710g-20261229-de5254b8](https://github.com/ChenLing93/XR1710G/releases/tag/xr1710g-20261229-de5254b8)
+（附件为路由版和 AP 版两个 `sysupgrade.itb`，SHA256 见下）。
+
 - 两个 run 的 `Build Firmware`、`Verify device isolation`、`Check build status`、
-  `Upload artifacts` 全部成功；`release_type=none`，未创建 Release。
+  `Upload artifacts` 全部成功；当时 `release_type=none`，未由 CI 直接创建 Release，
+  之后用这两个成功产物补发了 Release（见上）。
 - `sysupgrade.itb` SHA256：路由 `ea024f1dc11dd100ec12bb5ffaf5920eaff5719f01c624c4a0fdb9d86f54887a`，
   AP `e00429a2239300fdb945ae86f94f121994304927dd8cef04c6e3da4652655389`。
 - 产物 manifest 复核：路由 457 个包、AP 171 个包；两种模式均无 `kmod-(qca-)?nss*`；
@@ -144,6 +148,19 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
   `enable_thirdparty=yes` 一致）。当前 workflow 的默认 `yes`、`enable_thirdparty=no`
   （两种模式）以及 `yes + extra_packages=jq` 均已在 CI 通过配置校验阶段验证，
   验证后取消测试跑以避免重复编译。
+
+## 发布 Release
+
+- 在 Run workflow 时把 `release_type` 设为 `release`（正式）或 `prerelease`，
+  `release_notes` 填发布说明（Markdown）；`none` 不发布。
+- Tag 格式：`xr1710g-{构建日期}-{naoki66源码commit}`，例如 `xr1710g-20261229-de5254b8`。
+- Release 归属本仓库；tag 指向本次 workflow dispatch 的 recipe 仓库 commit，
+  而不是 naoki66 源码 commit。
+- 发布前会校验 itb 与 manifest 是否齐全、tag 是否指向同一 commit；Releases 附件
+  只上传 `*.itb`（与上游发布规范一致）。
+- 路由版和 AP 版共用同一个 tag：两个模式都要发布时，请用同一份 `release_notes`
+  顺序运行；后完成的一次会更新 Release 说明并追加自己的 itb。
+- 也可以在本仓库用 API/gh 把已成功 Actions 产物里的 itb 手工发布到 Releases。
 
 ## 校验
 
