@@ -41,15 +41,14 @@ on:
         required: false
         default: ''
         type: string
-      release_type:
-        description: 'Release Type'
-        required: true
-        default: 'none'
+      publish_release:
+        description: 'Auto-publish a new Release after each successful build'
+        required: false
+        default: 'yes'
         type: choice
         options:
-          - none
-          - release
-          - prerelease
+          - 'yes'
+          - 'no'
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -377,7 +376,7 @@ jobs:
         if: always()
 
       - name: Validate release images
-        if: github.event.inputs.release_type != 'none'
+        if: github.event.inputs.publish_release == 'yes'
         shell: bash
         run: |
           cd bin/targets/airoha/an7581
@@ -398,24 +397,32 @@ jobs:
             fi
           done
 
-      - name: Verify release tag
-        if: github.event.inputs.release_type != 'none'
-        working-directory: recipe
+      - name: Publish Release
+        if: ${{ github.event.inputs.publish_release == 'yes' }}
         env:
-          RELEASE_TAG: ${{ format('xr1710g-{0}-{1}', steps.version.outputs.date, steps.version.outputs.repo_commit) }}
-          BUILD_COMMIT: ${{ github.sha }}
-        run: bash ../src/scripts/check-release-tag.sh "$RELEASE_TAG" "$BUILD_COMMIT"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          case '${{ inputs.config_seed }}' in
+            1710.config) mode=router; mode_name='路由版' ;;
+            1710-ap.config) mode=ap; mode_name='AP 版（AC 受管节点）' ;;
+            *) echo "unknown config_seed: ${{ inputs.config_seed }}" >&2; exit 1 ;;
+          esac
+          tag="xr1710g-${mode}-$(date -u +%Y%m%d-%H%M)"
+          short_sha="$(git rev-parse --short=8 HEAD)"
+          version="$(sed -n 's/^CONFIG_VERSION_NUMBER="\(.*\)"$/\1/p' .config | head -1)"
+          cat > /tmp/release-notes.md <<EOF
+          XR1710G（Airoha AN7581）ImmortalWrt 固件 —— ${mode_name}
 
-      - name: Create Release
-        if: github.event.inputs.release_type != 'none'
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ format('xr1710g-{0}-{1}', steps.version.outputs.date, steps.version.outputs.repo_commit) }}
-          target_commitish: ${{ github.sha }}
-          name: ${{ format('{0} - Gemtek XR1710G Build ({1})', steps.version.outputs.date, steps.version.outputs.repo_commit) }}
-          draft: false
-          prerelease: ${{ github.event.inputs.release_type == 'prerelease' }}
-          files: |
-            src/bin/targets/airoha/an7581/*.itb
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          - 源码：naoki66/ImmortalWrt-for-Gemtek-brightspeed（${{ inputs.source_ref }}，${short_sha}）
+          - 配置：${{ inputs.config_seed }}
+          - 固件版本：${version:-unknown}
+          - 第三方插件：${{ inputs.enable_thirdparty }}
+          - 编译时间（UTC）：$(date -u '+%Y-%m-%d %H:%M')
+
+          刷机前请备份配置，并确认固件模式与镜像文件名一致。
+          EOF
+          gh release create "$tag" bin/targets/airoha/an7581/*.itb \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$tag" \
+            --notes-file /tmp/release-notes.md
