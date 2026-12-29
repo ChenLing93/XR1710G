@@ -26,7 +26,7 @@
    | `enable_thirdparty` | `yes` | `yes` = 编译并装入第三方插件；`no` = 只编译基础固件（跳过第三方 feed、插件包和 MaoFan 主题） |
    | `strict_thirdparty` | `yes` | 第三方插件缺失时是否在配置阶段直接失败；`no` 时只输出 warning 继续编译 |
    | `extra_packages` | 空 | 额外要选中的包名，空格分隔（如 `jq luci-app-xxx`）；未选中则在配置校验阶段失败 |
-   | `release_type` | `none` | `none` 不创建 Release；也可选 `release` / `prerelease` |
+   | `publish_release` | `yes` | 编译成功后自动发布一个新 Release；`no` 只保留 Actions 产物 |
 
 4. 产物保留 30 天，包含 `*.itb`、`*manifest`、`*.buildinfo`、`sha256sums` 以及
    `download.log` / `build.log` / `build-verbose.log` / `logs/`。
@@ -35,7 +35,7 @@
 
 ```bash
 gh workflow run xr1710g-immortalwrt.yml \
-  -f config_seed=1710.config -f source_ref=master -f release_type=none
+  -f config_seed=1710.config -f source_ref=master
 ```
 
 ## 编译与插件分层（和 NSS 构建一样分开）
@@ -134,8 +134,8 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
 （附件为路由版和 AP 版两个 `sysupgrade.itb`，SHA256 见下）。
 
 - 两个 run 的 `Build Firmware`、`Verify device isolation`、`Check build status`、
-  `Upload artifacts` 全部成功；当时 `release_type=none`，未由 CI 直接创建 Release，
-  之后用这两个成功产物补发了 Release（见上）。
+  `Upload artifacts` 全部成功；当时未由 CI 自动发布，之后用这两个成功产物补发了
+  合并 Release（见上）。
 - `sysupgrade.itb` SHA256：路由 `ea024f1dc11dd100ec12bb5ffaf5920eaff5719f01c624c4a0fdb9d86f54887a`，
   AP `e00429a2239300fdb945ae86f94f121994304927dd8cef04c6e3da4652655389`。
 - 产物 manifest 复核：路由 457 个包、AP 171 个包；两种模式均无 `kmod-(qca-)?nss*`；
@@ -148,18 +148,18 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
   （两种模式）以及 `yes + extra_packages=jq` 均已在 CI 通过配置校验阶段验证，
   验证后取消测试跑以避免重复编译。
 
-## 发布 Release
+## 发布 Release（每次编译自动发布，NSS 风格）
 
-- 在 Run workflow 时把 `release_type` 设为 `release`（正式）或 `prerelease`；`none` 不发布。
-  Release 不写更新日志/说明正文，只上传 itb 资产。
-- Tag 格式：`xr1710g-{构建日期}-{naoki66源码commit}`，例如 `xr1710g-20261229-de5254b8`。
-- Release 归属本仓库；tag 指向本次 workflow dispatch 的 recipe 仓库 commit，
-  而不是 naoki66 源码 commit。
-- 发布前会校验 itb 与 manifest 是否齐全、tag 是否指向同一 commit；Releases 附件
-  只上传 `*.itb`（与上游发布规范一致）。
-- 路由版和 AP 版共用同一个 tag：两个模式都要发布时顺序运行即可；后完成的一次会
-  追加自己的 itb（Release 说明始终为空）。
-- 也可以在本仓库用 API/gh 把已成功 Actions 产物里的 itb 手工发布到 Releases。
+参照 IPQ60XX-NSS 的做法：**每次编译成功后自动新建一个 Release**。
+
+- 输入 `publish_release`（默认 `yes`）：`yes` 编译成功后自动发布；`no` 只保留 Actions 产物。
+- Tag / Release 标题：`xr1710g-{router|ap}-{UTC日期}-{时分}`，例如
+  `xr1710g-router-20261229-0815`；每次编译的 tag 都不同，不会覆盖旧 Release。
+- 附件：本次编译的 `*.itb`（`sysupgrade.itb`）。
+- Release 说明由 workflow 自动生成（源码与 commit、配置、固件版本、插件开关、
+  编译时间），不需要手填。
+- 路由版和 AP 版各自发布为独立 Release；同时跑两个模式会生成两个 Release。
+- Release 归属本仓库。历史合并发布 `xr1710g-20261229-de5254b8` 保留。
 
 ## 校验
 
