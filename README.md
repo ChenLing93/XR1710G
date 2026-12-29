@@ -148,6 +148,17 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
   （两种模式）以及 `yes + extra_packages=jq` 均已在 CI 通过配置校验阶段验证，
   验证后取消测试跑以避免重复编译。
 
+## 最近自动发布（2026-12-29）
+
+| 模式 | Run | Release | 附件 SHA256 |
+| --- | --- | --- | --- |
+| 路由 | [52516563809](https://github.com/ChenLing93/XR1710G/actions/runs/52516563809) | [xr1710g-router-20261229-1603](https://github.com/ChenLing93/XR1710G/releases/tag/xr1710g-router-20261229-1603) | `90f05605983bb1b3435548fe8f4cbd14996df7486d24db8a212321cd5b9708fb` |
+| AP | [52482048420](https://github.com/ChenLing93/XR1710G/actions/runs/52482048420) | [xr1710g-ap-20261229-1114](https://github.com/ChenLing93/XR1710G/releases/tag/xr1710g-ap-20261229-1114) | `95f3238a70ae2712076cd1152d4ba792836062fd07e7469da1073fad2b7e6170` |
+
+> 路由第一次构建（52482045284）在构建后的隔离检查里，`find '*/linux-*/.config'`
+> 会匹配到多个配置（实测还包括 `bpf-headers/linux-6.18.66/.config`）；已限制为只取
+> 顶层 kernel 配置并重跑通过，该失败运行已删除。
+
 ## 发布 Release（每次编译自动发布，NSS 风格）
 
 参照 IPQ60XX-NSS 的做法：**每次编译成功后自动新建一个 Release**。
