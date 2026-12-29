@@ -50,9 +50,6 @@ on:
           - none
           - release
           - prerelease
-      release_notes:
-        description: 'Release Notes'
-        required: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -401,27 +398,6 @@ jobs:
             fi
           done
 
-      - name: Build release body
-        if: github.event.inputs.release_type != 'none'
-        id: release_body
-        env:
-          RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
-        run: |
-          {
-            printf '%s\n' "$RELEASE_NOTES"
-            echo ""
-            echo "---"
-            echo ""
-            echo "Build source: naoki66/ImmortalWrt-for-Gemtek-brightspeed @ ${{ steps.version.outputs.repo_commit_full }}"
-            echo ""
-            echo "Standalone build recipe: https://github.com/ChenLing93/XR1710G"
-          } > /tmp/release_body.md
-          {
-            echo "body<<EOF"
-            cat /tmp/release_body.md
-            echo "EOF"
-          } >> $GITHUB_OUTPUT
-
       - name: Verify release tag
         if: github.event.inputs.release_type != 'none'
         working-directory: recipe
@@ -437,7 +413,6 @@ jobs:
           tag_name: ${{ format('xr1710g-{0}-{1}', steps.version.outputs.date, steps.version.outputs.repo_commit) }}
           target_commitish: ${{ github.sha }}
           name: ${{ format('{0} - Gemtek XR1710G Build ({1})', steps.version.outputs.date, steps.version.outputs.repo_commit) }}
-          body: ${{ steps.release_body.outputs.body }}
           draft: false
           prerelease: ${{ github.event.inputs.release_type == 'prerelease' }}
           files: |
