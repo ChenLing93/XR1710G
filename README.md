@@ -27,7 +27,6 @@
    | `strict_thirdparty` | `yes` | 第三方插件缺失时是否在配置阶段直接失败；`no` 时只输出 warning 继续编译 |
    | `extra_packages` | 空 | 额外要选中的包名，空格分隔（如 `jq luci-app-xxx`）；未选中则在配置校验阶段失败 |
    | `release_type` | `none` | `none` 不创建 Release；也可选 `release` / `prerelease` |
-   | `release_notes` | 空 | Release 说明 |
 
 4. 产物保留 30 天，包含 `*.itb`、`*manifest`、`*.buildinfo`、`sha256sums` 以及
    `download.log` / `build.log` / `build-verbose.log` / `logs/`。
@@ -151,15 +150,15 @@ MaoFan 主题包本身只注册主题、不会自动切换。`enable_thirdparty=
 
 ## 发布 Release
 
-- 在 Run workflow 时把 `release_type` 设为 `release`（正式）或 `prerelease`，
-  `release_notes` 填发布说明（Markdown）；`none` 不发布。
+- 在 Run workflow 时把 `release_type` 设为 `release`（正式）或 `prerelease`；`none` 不发布。
+  Release 不写更新日志/说明正文，只上传 itb 资产。
 - Tag 格式：`xr1710g-{构建日期}-{naoki66源码commit}`，例如 `xr1710g-20261229-de5254b8`。
 - Release 归属本仓库；tag 指向本次 workflow dispatch 的 recipe 仓库 commit，
   而不是 naoki66 源码 commit。
 - 发布前会校验 itb 与 manifest 是否齐全、tag 是否指向同一 commit；Releases 附件
   只上传 `*.itb`（与上游发布规范一致）。
-- 路由版和 AP 版共用同一个 tag：两个模式都要发布时，请用同一份 `release_notes`
-  顺序运行；后完成的一次会更新 Release 说明并追加自己的 itb。
+- 路由版和 AP 版共用同一个 tag：两个模式都要发布时顺序运行即可；后完成的一次会
+  追加自己的 itb（Release 说明始终为空）。
 - 也可以在本仓库用 API/gh 把已成功 Actions 产物里的 itb 手工发布到 Releases。
 
 ## 校验
